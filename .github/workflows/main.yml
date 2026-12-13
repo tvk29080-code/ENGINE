@@ -1,0 +1,35 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Unzip
+        shell: pwsh
+        run: Expand-Archive TayroEngine-milestone1.zip -DestinationPath .
+      - name: Test and build
+        shell: pwsh
+        run: ./TayroEngine/build.ps1
+      - name: Installer
+        shell: pwsh
+        working-directory: TayroEngine
+        run: |
+          $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { choco install nsis -y --no-progress }
+          & $makensis installer/tayro.nsi
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tayro-windows
+          path: |
+            TayroEngine/TayroEngine-Setup-*.exe
+            TayroEngine/dist/
+          if-no-files-found: error
